@@ -546,7 +546,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
 <div class="toast" id="toast"></div>
 
-<script src="i18n.js?v=4e5ed8eb"></script>
+<script src="i18n.js?v=48f0db0f"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=b5344bde"></script>
 <script src="ui.js?v=c2dec6fe"></script>
@@ -1852,6 +1852,8 @@ function showDetail(id){
       ((b.status === 'CHECKED_IN' && (b.bookingType==='monthly'||b.bookingType==='monthly-draft')) ?
         '<button class="btn btn-o" onclick="doMoveTenant(\''+b.bookingId+'\',\''+b.roomId+'\')">' + t('rooms.btn_move_room') + '</button>'+
         '<button class="btn btn-o" onclick="doEarlyMoveOut(\''+b.bookingId+'\',\''+b.roomId+'\')" style="color:var(--warn);border-color:var(--warn);">' + t('rooms.btn_early_moveout') + '</button>'
+        : (b.status === 'CHECKED_IN' && !b.leaseType) ?
+        '<button class="btn btn-o" onclick="doEarlyMoveOut(\''+b.bookingId+'\',\''+b.roomId+'\')" style="color:var(--warn);border-color:var(--warn);">' + t('rooms.btn_shorten_stay') + '</button>'
         : '') +
       '<button class="btn btn-p" onclick="closeDetail()">' + t('rooms.btn_done') + '</button></div>';
   document.getElementById('detailPanel').classList.add('open');
@@ -2317,16 +2319,36 @@ function doEarlyMoveOut(bookingId, roomId) {
   // min/max only constrain the picker, not a value set from JS — so clamp it here.
   // Without this a future booking opens pre-filled with a date before its check-in.
   dateInput.value = (lo && todayStr < lo) ? lo : (hi && todayStr > hi) ? hi : todayStr;
+  // Daily stay (not monthly): refund or keep the unused nights, as negotiated.
+  var daily = b.bookingType !== 'monthly' && !b.leaseType;
+  document.getElementById('emoRefundWrap').classList.toggle('hidden', !daily);
+  document.getElementById('emoRefund').value = '';
+  dateInput.onchange = function() { emoSuggest(b); };
+  if (daily) emoSuggest(b);
   document.getElementById('emoBg').classList.remove('hidden');
+}
+function emoSuggest(b) {
+  var hint = document.getElementById('emoRefundHint');
+  if (b.bookingType === 'Booking.com' || b.bookingType === 'Expedia.com') { hint.textContent = t('rooms.refund_hint_ota'); return; }
+  var unused = Math.max(0, dd(pd(document.getElementById('emoDate').value), pd(b.checkoutDate)));
+  hint.textContent = t('rooms.refund_hint', unused, (unused * (b.rate || 0)).toLocaleString());
 }
 function closeEarlyMoveOut() { document.getElementById('emoBg').classList.add('hidden'); }
 async function confirmEarlyMoveOut() {
   var bookingId = document.getElementById('emoBookingId').value;
   var moveOutDate = document.getElementById('emoDate').value;
   if (!moveOutDate) { showToast(t('rooms.pick_moveout_date'), 'err'); return; }
+  var params = [sessionToken, bookingId, moveOutDate];
+  if (!document.getElementById('emoRefundWrap').classList.contains('hidden')) {
+    var refund = parseFloat(document.getElementById('emoRefund').value);
+    if (isNaN(refund) || refund < 0) { showToast(t('rooms.refund_required'), 'err'); return; }
+    var reason = await askReason(t('audit.reason_msg'), {title:t('audit.reason_title'), confirmText:t('audit.reason_ok'), cancelText:t('audit.reason_cancel')});
+    if (reason === null) return;
+    params.push(refund, reason);
+  }
   var btn = document.getElementById('emoConfirmBtn');
   btn.disabled = true; btn.textContent = t('rooms.working');
-  const res = await callApi('roomsEarlyMoveOut', [sessionToken, bookingId, moveOutDate]);
+  const res = await callApi('roomsEarlyMoveOut', params);
   btn.disabled = false; btn.textContent = t('rooms.do_moveout');
   closeEarlyMoveOut();
   if (!res.ok) return showToast(res.error, 'err');
@@ -2901,6 +2923,11 @@ window.saveNoteEdit = function() {
       <div class="fg" style="margin-bottom:16px;">
         <label class="fl" for="emoDate" data-i18n="rooms.moveout_date">วันย้ายออก</label>
         <input type="date" class="fi" id="emoDate">
+      </div>
+      <div class="fg hidden" id="emoRefundWrap" style="margin-bottom:16px;">
+        <label class="fl" for="emoRefund" data-i18n="rooms.refund_label">เงินคืนแขก (฿) — ใส่ 0 = ยึดเงิน</label>
+        <input type="number" class="fi" id="emoRefund" min="0" step="1" inputmode="decimal">
+        <div id="emoRefundHint" style="font-size:12px; color:var(--muted); margin-top:4px;"></div>
       </div>
       <p style="font-size:13px; color:var(--muted); margin-bottom:20px;" data-i18n="rooms.moveout_note">การจองจะถูกย่นมาถึงวันนี้ และระบบจะสร้างงานทำความสะอาดโดยอัตโนมัติ</p>
       <div style="display:flex; justify-content:flex-end; gap:12px;">
