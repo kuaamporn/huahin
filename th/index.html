@@ -669,6 +669,19 @@
       overflow: hidden; min-height: 340px; display: flex;
     }
     .map-wrap iframe { width: 100%; height: 100%; min-height: 340px; border: 0; display: block; }
+    .map-wrap { position: relative; }
+    .map-link { position: relative; display: block; width: 100%; min-height: 340px; overflow: hidden; color: inherit; text-decoration: none; }
+    .map-link img { width: 100%; height: 100%; min-height: 340px; object-fit: cover; display: block; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+    .map-link:hover img { transform: scale(1.04); }
+    .map-link::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+      box-shadow: inset 0 0 0 10px rgba(253,252,249,.55), inset 0 0 60px rgba(28,27,24,.10); }
+    .map-card { position: absolute; left: 18px; top: 18px; z-index: 1; max-width: calc(100% - 36px);
+      background: rgba(253,252,249,.94); border: 1px solid var(--hairline); padding: 14px 18px;
+      box-shadow: 0 12px 30px -14px rgba(28,27,24,.35); }
+    .map-card .mc-name { font-family: var(--display); font-size: 21px; line-height: 1.15; color: var(--ink); }
+    .map-card .mc-addr { margin-top: 3px; font-size: 12.5px; color: var(--ink-soft); font-weight: 300; }
+    .map-card .mc-open { margin-top: 8px; font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--gold); }
+    .map-link:hover .mc-open { text-decoration: underline; text-underline-offset: 3px; }
     .reviews {
       background: var(--cream); border: 1px solid var(--hairline);
       padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; text-align: center;
@@ -1337,19 +1350,45 @@
       var wrap = document.querySelector('.map-wrap');
       if (!wrap) return;
 
+      // Ask for the box's own shape (Static API max 640 a side), so the image is
+      // not cropped and Google's logo/attribution stay visible.
+      function mapSize(el) {
+        var w = el.clientWidth || 640, h = Math.max(el.clientHeight, 340), k = Math.min(1, 640 / Math.max(w, h));
+        return Math.round(w * k) + 'x' + Math.round(h * k);
+      }
       if (MAPS_API_KEY && MAP_LATLNG) {
-        // Static map: hide all POIs + transit so only our marker shows.
-        var styles = ['feature:poi|visibility:off', 'feature:transit|visibility:off']
+        // Build after load: the reviews column sets the final box height.
+        if (document.readyState !== 'complete') { window.addEventListener('load', buildStaticMap); } else { buildStaticMap(); }
+        return;
+      }
+      function buildStaticMap() {
+        // Static map in the site palette (ivory land, sage sea, gold highway);
+        // POIs, transit and neighbourhood labels hidden so only our marker shows.
+        var styles = ['feature:poi|visibility:off', 'feature:transit|visibility:off',
+          'element:geometry|color:0xF3EEE4',
+          'feature:landscape.natural|element:geometry|color:0xEAE4D4',
+          'feature:water|element:geometry|color:0xC8D5D1',
+          'feature:water|element:labels|visibility:off',
+          'feature:road|element:geometry|color:0xFFFFFF',
+          'feature:road.highway|element:geometry.fill|color:0xE8D6B0',
+          'feature:road.highway|element:geometry.stroke|color:0xD2B98A',
+          'feature:road|element:labels.icon|visibility:off',
+          'feature:road.local|element:labels|visibility:off',
+          'feature:administrative.neighborhood|visibility:off',
+          'feature:administrative.land_parcel|visibility:off',
+          'element:labels.text.fill|color:0x6B665C',
+          'element:labels.text.stroke|color:0xF7F4EE']
           .map(function (s) { return '&style=' + encodeURIComponent(s); }).join('');
         var img = 'https://maps.googleapis.com/maps/api/staticmap?center=' + MAP_LATLNG
-          + '&zoom=' + MAP_ZOOM + '&size=640x420&scale=2'
-          + '&markers=' + encodeURIComponent('color:0xA16207|' + MAP_LATLNG)
+          + '&zoom=' + MAP_ZOOM + '&size=' + mapSize(wrap) + '&scale=2'
+          + '&markers=' + encodeURIComponent('size:mid|color:0xA16207|' + MAP_LATLNG)
           + styles + '&key=' + MAPS_API_KEY;
-        wrap.innerHTML = '<a href="https://www.google.com/maps/search/?api=1&query='
+        wrap.innerHTML = '<a class="map-link" href="https://www.google.com/maps/search/?api=1&query='
           + MAP_LATLNG + '&query_place_id=' + PLACE_ID + '" target="_blank" rel="noopener">'
-          + '<img src="' + img + '" alt="แผนที่แสดงที่ตั้ง The Precious Moment หัวหิน" '
-          + 'style="width:100%;height:100%;object-fit:cover;display:block;"></a>';
-        return;
+          + '<img src="' + img + '" alt="แผนที่แสดงที่ตั้ง The Precious Moment หัวหิน" loading="lazy">'
+          + '<span class="map-card"><span class="mc-name" style="display:block">The Precious Moment</span>'
+          + '<span class="mc-addr" style="display:block">ซอยหัวหิน 88 · หัวหิน</span>'
+          + '<span class="mc-open" style="display:block">เปิดใน Google Maps ↗</span></span></a>';
       }
 
       // Keyless interactive embed (shows Google POIs — no way to hide them keyless).
