@@ -518,7 +518,7 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=48f0db0f"></script>
+  <script src="i18n.js?v=1ee82224"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=b5344bde"></script>
   <script src="ui.js?v=c2dec6fe"></script>
@@ -1185,7 +1185,9 @@
               '<td class="muted">' + (row.shift ? escapeHtml(row.shift.name + ' ' + row.shift.start + '–' + row.shift.end) : '—') + '</td>' +
               '<td>' + escapeHtml(row.checkInTime || '—') + '</td>' +
               '<td><span class="pill ' + pillClass + '">' + escapeHtml(label) + '</span></td>' +
-              '<td class="muted">' + escapeHtml(row.note || '') + '</td>';
+              '<td class="muted">' + escapeHtml(row.note || '') +
+                (row.override && row.override.setByName ? '<div style="font-size:12px;">' + escapeHtml(t('hr.set_by', row.override.setByName)) + '</div>' : '') +
+              '</td>';
             tr.appendChild(tdAction);
             tbody.appendChild(tr);
           });
