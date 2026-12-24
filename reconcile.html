@@ -169,7 +169,7 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=1ee82224"></script>
+  <script src="i18n.js?v=490359ac"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=b5344bde"></script>
   <script src="ui.js?v=c2dec6fe"></script>
@@ -514,7 +514,7 @@
             const i = header.indexOf(key);
             return i >= 0 ? row[i] : '';
           };
-          const payoutRef = get(rows[1], 'payout_ref') || get(rows[1], 'notice_number') || 'EXPEDIA-' + Date.now();
+          let payoutRef = get(rows[1], 'payout_ref') || get(rows[1], 'notice_number') || '';
           const payoutDate = get(rows[1], 'payout_date') || new Date().toISOString().split('T')[0];
           const items = rows.slice(1).filter(row => get(row, 'reservation_id') || get(row, 'reservation_ref')).map(row => ({
             reservation_ref: get(row, 'reservation_id') || get(row, 'reservation_ref'),
@@ -525,6 +525,8 @@
             commission_amount: parseFloat(get(row, 'commission_amount') || get(row, 'commission')) || 0,
             net_amount: parseFloat(get(row, 'net_amount') || get(row, 'net')) || 0
           }));
+          // No reference in the file: build one from its content, so the same file twice is recognised.
+          if (!payoutRef) payoutRef = 'EXPEDIA-' + payoutDate + '-' + items.reduce((s, i) => s + i.net_amount, 0).toFixed(2);
           const r = await api('reconcileImportOtaPayout', [sessionToken, 'Expedia', payoutRef, payoutDate, items]);
           if (r.ok) {
             statusEl.innerHTML = `<p style="color:var(--go);font-weight:600;">Imported Expedia payout ${payoutRef} — ${r.itemsImported} reservations.${r.bankMatchFound ? ' Bank deposit matched.' : ''}</p>`;

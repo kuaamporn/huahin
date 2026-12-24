@@ -566,7 +566,7 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=1ee82224"></script>
+  <script src="i18n.js?v=490359ac"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=b5344bde"></script>
   <script src="ui.js?v=c2dec6fe"></script>
@@ -1596,12 +1596,14 @@
             typeSelect.value = 'RR';
           }
 
-          var hasRent = false, hasDeposit = false, hasOther = false;
+          var hasRent = false, hasDeposit = false, hasOther = false, hasDaily = false;
           if (t.items && t.items.length > 0) {
             t.items.forEach(function(item) {
               var ic = (item.category || '').toLowerCase();
               if (ic.indexOf('deposit') >= 0) hasDeposit = true;
               else if (ic === 'monthly rent') hasRent = true;
+              else if (ic === 'daily rent' || ic === 'bk rent' || ic === 'exp rent' || ic === 'as rent' || ic === 'tt rent') hasDaily = true;
+              else if (ic === 'reservation' && item.amount < 0) { /* reservation money already applied: not a line to receipt */ }
               else hasOther = true;
             });
           }
@@ -1614,7 +1616,9 @@
           var allTypes = [];
           if (isMoment) {
             if (hasRent) allTypes.push('RR');
-            if (hasOther) allTypes.push('RM');
+            // A daily stay is one RD tax invoice (rent and extras); RM is for monthly bills.
+            if (hasDaily) allTypes.push('RD');
+            else if (hasOther) allTypes.push('RM');
             if (hasDeposit) allTypes.push('RA');
           } else {
             if (hasRent || hasOther) allTypes.push(typeSelect.value === 'RD' ? 'RD' : 'RR');

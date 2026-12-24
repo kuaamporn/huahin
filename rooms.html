@@ -546,7 +546,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
 <div class="toast" id="toast"></div>
 
-<script src="i18n.js?v=1ee82224"></script>
+<script src="i18n.js?v=490359ac"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=b5344bde"></script>
 <script src="ui.js?v=c2dec6fe"></script>
@@ -1851,6 +1851,7 @@ function showDetail(id){
       )+
       ((b.status === 'CHECKED_IN' && (b.bookingType==='monthly'||b.bookingType==='monthly-draft')) ?
         '<button class="btn btn-o" onclick="doMoveTenant(\''+b.bookingId+'\',\''+b.roomId+'\')">' + t('rooms.btn_move_room') + '</button>'+
+        '<button class="btn btn-o" onclick="openMeter(\''+b.roomId+'\')">' + t('rooms.btn_meter') + '</button>'+
         '<button class="btn btn-o" onclick="doEarlyMoveOut(\''+b.bookingId+'\',\''+b.roomId+'\')" style="color:var(--warn);border-color:var(--warn);">' + t('rooms.btn_early_moveout') + '</button>'
         : (b.status === 'CHECKED_IN' && !b.leaseType) ?
         '<button class="btn btn-o" onclick="doEarlyMoveOut(\''+b.bookingId+'\',\''+b.roomId+'\')" style="color:var(--warn);border-color:var(--warn);">' + t('rooms.btn_shorten_stay') + '</button>'
@@ -2190,6 +2191,13 @@ function doMoveTenant(bookingId, oldRoomId) {
     sel.appendChild(option);
   });
 
+  // Mid-stay move of a monthly tenant: the old room's last electricity/water is due.
+  var needMeters = (b.leaseType || b.bookingType === 'monthly') && dk(TODAY) > b.checkinDate;
+  document.getElementById('mrMeters').classList.toggle('hidden', !needMeters);
+  ['mrOldElec', 'mrOldWater', 'mrNewElec', 'mrNewWater', 'mrPay'].forEach(function(id) { document.getElementById(id).value = ''; });
+  document.getElementById('mrPayChannel').classList.add('hidden');
+  if (needMeters) showLastMeter(oldRoomId, 'mrMeterLast');
+
   sel.onchange = function() {
     var r = ROOMS.find(function(x) { return x.roomId === this.value; }.bind(this));
     if (r) {
@@ -2202,13 +2210,50 @@ function doMoveTenant(bookingId, oldRoomId) {
   showMrModal();
 }
 
+function showLastMeter(roomId, elId) {
+  var el = document.getElementById(elId);
+  el.textContent = '';
+  return callApi('meterGetLast', [sessionToken, roomId]).then(function(res) {
+    el.textContent = !res.ok ? res.error : res.last ? t('rooms.meter_last', res.last.elec, res.last.water, res.last.billing_month) : t('rooms.meter_none');
+  });
+}
+function openMeter(roomId) {
+  var r = ROOMS.find(function(x) { return x.roomId === roomId; });
+  document.getElementById('mtRoomId').value = roomId;
+  document.getElementById('mtRoom').textContent = r ? r.displayName : roomId;
+  document.getElementById('mtElec').value = document.getElementById('mtWater').value = '';
+  showLastMeter(roomId, 'mtLast');
+  document.getElementById('meterBg').classList.remove('hidden');
+}
+function closeMeter(e) { if (!e || e.target.id === 'meterBg') document.getElementById('meterBg').classList.add('hidden'); }
+async function saveMeter() {
+  var elec = parseFloat(document.getElementById('mtElec').value), water = parseFloat(document.getElementById('mtWater').value);
+  if (isNaN(elec) || isNaN(water)) return showToast(t('rooms.meter_need_both'), 'err');
+  var btn = document.getElementById('mtSave');
+  btn.disabled = true;
+  var res = await callApi('meterSaveStart', [sessionToken, document.getElementById('mtRoomId').value, elec, water]);
+  btn.disabled = false;
+  if (!res.ok) return showToast(res.error, 'err');
+  closeMeter();
+  showToast(t('rooms.meter_saved'), 'ok');
+}
+
 async function confirmMoveRoom() {
   const bid = document.getElementById('mrBookingId').value;
   const toRoom = document.getElementById('mrNewRoom').value;
   const reason = document.getElementById('mrReason').value;
   const newRate = parseFloat(document.getElementById('mrNewRate').value) || 0;
 
-  const res = await callApi('roomsMoveTenant', [sessionToken, bid, toRoom, reason, newRate]);
+  let meters = null;
+  if (!document.getElementById('mrMeters').classList.contains('hidden')) {
+    const num = function(id) { return parseFloat(document.getElementById(id).value); };
+    meters = { oldElec: num('mrOldElec'), oldWater: num('mrOldWater'), newElec: num('mrNewElec'), newWater: num('mrNewWater'),
+      pay: document.getElementById('mrPay').value, channel: document.getElementById('mrPayChannel').value };
+    if ([meters.oldElec, meters.oldWater, meters.newElec, meters.newWater].some(isNaN)) return showToast(t('rooms.mv_need_meters'), 'err');
+    if (!meters.pay) return showToast(t('rooms.mv_need_pay'), 'err');
+  }
+
+  const res = await callApi('roomsMoveTenant', [sessionToken, bid, toRoom, reason, newRate, meters]);
   if (!res.ok) return alert(res.error);
 
   if (res.chargeDifference > 0) {
@@ -2218,6 +2263,7 @@ async function confirmMoveRoom() {
   } else {
     showToast(t('rooms.tenant_moved'), 'ok');
   }
+  if (res.utilities > 0) alert(t(meters.pay === 'now' ? 'rooms.mv_util_now' : 'rooms.mv_util_next', res.utilities.toLocaleString()));
   closeMoveRoom();
   closeDetail();
   bootApp();
@@ -2230,7 +2276,7 @@ window.calcMrPreview = function() {
 
   var rateToUse = parseFloat(document.getElementById('mrNewRate').value) || 0;
   var previewEl = document.getElementById('mrPreview');
-  var today = todayThaiDateString();
+  var today = dk(TODAY);
 
   if (today <= b.checkinDate) {
     // Same rule as the worker: a nightly booking is repriced for every night; a monthly one
@@ -2637,8 +2683,7 @@ function submitChangeDates() {
         document.getElementById('btn-save-cd').disabled = true;
       } else {
         res.alternativeRooms.forEach(function(r) {
-          var name = (r.property_id === 'precious' ? 'P-' : 'M-') + r.room_number;
-          select.innerHTML += '<option value="' + r.room_id + '">' + name + t('rooms.floor_paren', r.floor) + '</option>';
+          select.innerHTML += '<option value="' + r.room_id + '">' + escapeHtml(r.display_name) + t('rooms.floor_paren', r.floor) + '</option>';
         });
         document.getElementById('btn-save-cd').disabled = false;
       }
@@ -2860,10 +2905,52 @@ window.saveNoteEdit = function() {
         <label class="fl" style="display:block; font-size:13px; color:var(--muted); margin-bottom:6px;" data-i18n="rooms.reason_f">เหตุผล</label>
         <input class="fi" type="text" id="mrReason" data-i18n-attr="placeholder:rooms.optional_ph" placeholder="ไม่บังคับ..." style="width:100%; padding:10px; border:1px solid var(--line); border-radius:12px;">
       </div>
+      <div id="mrMeters" class="hidden" style="margin-bottom:20px;">
+        <div class="fl" data-i18n="rooms.mv_meters_h">เลขมิเตอร์วันนี้</div>
+        <div id="mrMeterLast" style="font-size:12px; color:var(--muted); margin:4px 0 8px;"></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <label class="fl" for="mrOldElec"><span data-i18n="rooms.mv_old_elec">ห้องเดิม: ไฟ</span><input class="fi" type="number" min="0" step="any" inputmode="decimal" id="mrOldElec"></label>
+          <label class="fl" for="mrOldWater"><span data-i18n="rooms.mv_old_water">ห้องเดิม: น้ำ</span><input class="fi" type="number" min="0" step="any" inputmode="decimal" id="mrOldWater"></label>
+          <label class="fl" for="mrNewElec"><span data-i18n="rooms.mv_new_elec">ห้องใหม่: ไฟ</span><input class="fi" type="number" min="0" step="any" inputmode="decimal" id="mrNewElec"></label>
+          <label class="fl" for="mrNewWater"><span data-i18n="rooms.mv_new_water">ห้องใหม่: น้ำ</span><input class="fi" type="number" min="0" step="any" inputmode="decimal" id="mrNewWater"></label>
+        </div>
+        <label class="fl" for="mrPay" style="display:block; margin-top:8px;" data-i18n="rooms.mv_pay">ค่าไฟ/น้ำห้องเดิม</label>
+        <select class="fs" id="mrPay" onchange="document.getElementById('mrPayChannel').classList.toggle('hidden', this.value !== 'now')">
+          <option value="" data-i18n="rooms.mv_pay_choose">— เลือก —</option>
+          <option value="now" data-i18n="rooms.mv_pay_now">ชำระเลย</option>
+          <option value="next" data-i18n="rooms.mv_pay_next">รวมในบิลห้องใหม่</option>
+        </select>
+        <select class="fs hidden" id="mrPayChannel" style="margin-top:8px;">
+          <option value="cash" data-i18n="rooms.cash">เงินสด</option>
+          <option value="kb">KB</option>
+          <option value="kb_serene">KB Serene</option>
+          <option value="scb">SCB</option>
+          <option value="maemanee">Mae Manee</option>
+          <option value="kshop">Kshop</option>
+        </select>
+      </div>
       <div id="mrPreview" style="display:none; margin-bottom:20px; padding:12px; border-radius:12px; background:#F8FAFC; border:1px dashed var(--border); font-size:12px; line-height:1.5; color:var(--text);"></div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
         <button class="btn btn-o" onclick="closeMoveRoom()" data-i18n="rooms.cancel">ยกเลิก</button>
         <button class="btn btn-m" onclick="confirmMoveRoom()" data-i18n="rooms.move_room_ok">✓ ย้ายห้อง</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mbg hidden" id="meterBg" onclick="closeMeter(event)" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;">
+    <div class="modal" onclick="event.stopPropagation()" style="background:#fff; padding:24px; border-radius:24px; width:400px; max-width:90%;">
+      <div class="mhdr" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div class="mtitle" style="font-size:18px; font-weight:700;"><span data-i18n="rooms.meter_h">เลขมิเตอร์เริ่มต้น</span> <span id="mtRoom"></span></div>
+        <button class="mx" onclick="closeMeter()" style="background:none; border:none; font-size:18px; cursor:pointer;">✕</button>
+      </div>
+      <input type="hidden" id="mtRoomId">
+      <p id="mtLast" style="font-size:12px; color:var(--muted); margin-bottom:12px;"></p>
+      <div class="fg"><label class="fl" for="mtElec" data-i18n="rooms.meter_elec">มิเตอร์ไฟ</label><input class="fi" type="number" min="0" step="any" inputmode="decimal" id="mtElec"></div>
+      <div class="fg"><label class="fl" for="mtWater" data-i18n="rooms.meter_water">มิเตอร์น้ำ</label><input class="fi" type="number" min="0" step="any" inputmode="decimal" id="mtWater"></div>
+      <p style="font-size:12px; color:var(--muted); margin:8px 0 16px;" data-i18n="rooms.meter_note">บิลแรกจะเริ่มคิดจากเลขนี้</p>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn btn-o" onclick="closeMeter()" data-i18n="rooms.cancel">ยกเลิก</button>
+        <button class="btn btn-m" id="mtSave" onclick="saveMeter()" data-i18n="rooms.confirm">ยืนยัน</button>
       </div>
     </div>
   </div>
