@@ -1596,14 +1596,14 @@
             typeSelect.value = 'RR';
           }
 
-          var hasRent = false, hasDeposit = false, hasOther = false, hasDaily = false;
+          var hasRent = false, hasDeposit = false, hasOther = false, hasDaily = false, hasReservation = false;
           if (t.items && t.items.length > 0) {
             t.items.forEach(function(item) {
               var ic = (item.category || '').toLowerCase();
               if (ic.indexOf('deposit') >= 0) hasDeposit = true;
               else if (ic === 'monthly rent') hasRent = true;
               else if (ic === 'daily rent' || ic === 'bk rent' || ic === 'exp rent' || ic === 'as rent' || ic === 'tt rent') hasDaily = true;
-              else if (ic === 'reservation' && item.amount < 0) { /* reservation money already applied: not a line to receipt */ }
+              else if (ic === 'reservation') { if (item.amount > 0) hasReservation = true; } // the deduction at check-in is part of the rent receipt
               else hasOther = true;
             });
           }
@@ -1619,9 +1619,11 @@
             // A daily stay is one RD tax invoice (rent and extras); RM is for monthly bills.
             if (hasDaily) allTypes.push('RD');
             else if (hasOther) allTypes.push('RM');
+            // Reservation money on its own: a plain RR, VAT comes on the check-in bill.
+            if (hasReservation && !hasRent && !hasDaily && !hasOther) allTypes.push('RR');
             if (hasDeposit) allTypes.push('RA');
           } else {
-            if (hasRent || hasOther) allTypes.push(typeSelect.value === 'RD' ? 'RD' : 'RR');
+            if (hasRent || hasDaily || hasOther || hasReservation) allTypes.push(typeSelect.value === 'RD' ? 'RD' : 'RR');
             if (hasDeposit) allTypes.push('RA');
           }
           // Only offer the documents this transaction still owes. Without this,

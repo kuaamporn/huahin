@@ -143,6 +143,8 @@
           desc += '<div style="font-size:10px; color:#555; margin-top:2px;">Move-in date: ' + formatBE(booking.checkin_date) + '</div>';
           desc += '<div style="font-size:10px; color:#555;">' + moveOutLine(booking) + '</div>';
         }
+      } else if (catLower === 'reservation') {
+        desc = item.amount < 0 ? 'หักเงินจอง / Less: reservation payment' : 'เงินจองห้อง / Reservation payment';
       } else if (catLower === 'electricity' || (catLower === 'utility' && desc.toLowerCase().indexOf('elec') !== -1) || desc.toLowerCase().indexOf('electric') !== -1) {
         var prevMonth = getPreviousMonthName(billingMonth);
         desc = 'ค่าไฟฟ้า / Electric Supply' + (prevMonth ? ' เดือน ' + prevMonth : '') + ' (' + item.unit_price + '.-/unit)';

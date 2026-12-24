@@ -368,12 +368,15 @@
         var isDeposit = cat.indexOf('deposit') >= 0;
         var isRoomRent = cat === 'monthly rent';
         if (r.receipt_type === 'RA') return isDeposit;
-        if (r.receipt_type === 'RM') return !isDeposit && !isRoomRent;
-        if (r.receipt_type === 'RR') return vatProp ? (!isDeposit && isRoomRent) : !isDeposit;
+        var isReservation = cat === 'reservation';
+        if (r.receipt_type === 'RM') return !isDeposit && !isRoomRent && !isReservation;
+        if (r.receipt_type === 'RR') return vatProp ? (isRoomRent || isReservation) : !isDeposit;
         if (r.receipt_type === 'RD') return !isDeposit;
         return true;
       }
       var shownItems = (t.items || []).filter(itemInReceipt);
+      // Reservation money deducted on this bill: VAT is on the full amount before it.
+      var lessReservation = shownItems.reduce(function(sum, i) { return sum + ((i.category || '').toLowerCase() === 'reservation' && i.amount < 0 ? -i.amount : 0); }, 0);
       if (shownItems.length === 0) shownItems = t.items || [];
 
       // Buyer block: if this receipt was billed to a company, use the frozen
@@ -425,6 +428,8 @@
           description = 'เงินประกัน / Room Deposit';
           unitLabel = 'รายการ';
         }
+        // Money paid to reserve the room is not the room deposit; at check-in it is deducted at the bottom.
+        if (catLower === 'reservation') description = item.amount < 0 ? 'หักเงินจอง / Less: reservation payment' : 'เงินจองห้อง / Reservation payment';
 
         rowsHtml +=
           '<tr>' +
@@ -530,8 +535,9 @@
         '    <div class="baht-text-box">(' + totalTextThai + ')</div>',
         '    <div class="total-box">',
         (isTaxInvoice && (Number(r.vat_amount) || 0) > 0 ?
-          '      <div style="display:flex; justify-content:space-between; gap:20px; font-weight:normal;"><span>มูลค่าก่อนภาษี / Before VAT:</span><span>' + (totalVal - Number(r.vat_amount)).toLocaleString(undefined, {minimumFractionDigits: 2}) + '</span></div>' +
-          '      <div style="display:flex; justify-content:space-between; gap:20px; font-weight:normal;"><span>ภาษีมูลค่าเพิ่ม 7% / VAT:</span><span>' + Number(r.vat_amount).toLocaleString(undefined, {minimumFractionDigits: 2}) + '</span></div>'
+          '      <div style="display:flex; justify-content:space-between; gap:20px; font-weight:normal;"><span>มูลค่าก่อนภาษี / Before VAT:</span><span>' + (totalVal + lessReservation - Number(r.vat_amount)).toLocaleString(undefined, {minimumFractionDigits: 2}) + '</span></div>' +
+          '      <div style="display:flex; justify-content:space-between; gap:20px; font-weight:normal;"><span>ภาษีมูลค่าเพิ่ม 7% / VAT:</span><span>' + Number(r.vat_amount).toLocaleString(undefined, {minimumFractionDigits: 2}) + '</span></div>' +
+          (lessReservation ? '      <div style="display:flex; justify-content:space-between; gap:20px; font-weight:normal;"><span>หักเงินจอง / Less reservation:</span><span>-' + lessReservation.toLocaleString(undefined, {minimumFractionDigits: 2}) + '</span></div>' : '')
           : ''),
         '      <div>รวม / Total:</div>',
         '      <div class="double-underline">' + totalVal.toLocaleString(undefined, {minimumFractionDigits: 2}) + '</div>',
