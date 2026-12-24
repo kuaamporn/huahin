@@ -546,7 +546,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
 <div class="toast" id="toast"></div>
 
-<script src="i18n.js?v=490359ac"></script>
+<script src="i18n.js?v=90bb8544"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=b5344bde"></script>
 <script src="ui.js?v=c2dec6fe"></script>
@@ -2269,6 +2269,35 @@ async function confirmMoveRoom() {
   bootApp();
 }
 
+// Lease: only the days already paid for but not yet used are repriced; later months are
+// billed at the new rate. The worker's own formula, so this is exactly what the move charges.
+var mrPreviewSeq = 0;
+function leaseMovePreview(b, newRate, el, today) {
+  var seq = ++mrPreviewSeq, paidTo = b.billedThrough;
+  var from = today;
+  if (today <= b.checkinDate) { var d = pd(b.checkinDate); d.setDate(d.getDate() - 1); from = dk(d); }
+  var show = function(oldRent, newRent) {
+    if (seq !== mrPreviewSeq) return; // a newer room/rate was picked meanwhile
+    var diff = newRent - oldRent;
+    el.innerHTML = '<strong>' + t('rooms.mv_lease_h') + '</strong><br>' +
+      (paidTo > from
+        ? t('rooms.mv_lease_paid', fmtBE(paidTo)) + '<br>' + t('rooms.mv_lease_old', oldRent.toLocaleString()) + '<br>' + t('rooms.mv_lease_new', newRent.toLocaleString()) + '<br>'
+        : '') +
+      (diff > 0 ? '<span style="color:#d97706; font-weight:700;">' + t('rooms.est_charge') + diff.toLocaleString() + '</span>'
+        : diff < 0 ? '<span style="color:#2563eb; font-weight:700;">' + t('rooms.est_refund') + Math.abs(diff).toLocaleString() + '</span>'
+        : t('rooms.mv_lease_none')) +
+      '<br>' + t('rooms.mv_lease_next', newRate.toLocaleString());
+    el.style.display = 'block';
+  };
+  if (!(paidTo > from)) return show(0, 0);
+  el.style.display = 'none'; // never leave the previous room's figures up
+  setTimeout(function() {
+    if (seq !== mrPreviewSeq) return;
+    Promise.all([b.rate || 0, newRate].map(function(r) { return callApi('roomsLeaseRentPreview', [sessionToken, r, from, paidTo]); }))
+      .then(function(res) { if (res[0].ok && res[1].ok) show(res[0].rent, res[1].rent); });
+  }, 250);
+}
+
 window.calcMrPreview = function() {
   var bid = document.getElementById('mrBookingId').value;
   var b = bookings.find(function(x) { return x.bookingId === bid; });
@@ -2277,6 +2306,7 @@ window.calcMrPreview = function() {
   var rateToUse = parseFloat(document.getElementById('mrNewRate').value) || 0;
   var previewEl = document.getElementById('mrPreview');
   var today = dk(TODAY);
+  if (b.leaseType) return leaseMovePreview(b, rateToUse, previewEl, today);
 
   if (today <= b.checkinDate) {
     // Same rule as the worker: a nightly booking is repriced for every night; a monthly one
@@ -2342,7 +2372,7 @@ window.calcMrPreview = function() {
   } else if (chargeDiff < 0) {
     txt += '<span style="color:#2563eb; font-weight:700;">' + t('rooms.est_refund') + Math.abs(chargeDiff).toLocaleString() + '</span>';
   } else {
-    txt += 'No price change.';
+    txt += t('rooms.no_price_change');
   }
 
   previewEl.innerHTML = txt;
