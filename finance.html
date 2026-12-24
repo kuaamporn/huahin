@@ -1238,7 +1238,7 @@
       if (!txnIds.length) { alert('Select at least one transaction.'); return; }
       var rDate = document.getElementById('tt-batch-date').value;
       if (!rDate) { alert('Pick a receipt date.'); return; }
-      callApi('financeGenerateBatchReceipt', [session.token, txnIds, 'RR', rDate]).then(function (res) {
+      callApi('financeGenerateBatchReceipt', [session.token, txnIds, 'RD', rDate]).then(function (res) {
         if (!res.ok) { alert(res.error || 'Failed to generate receipt.'); return; }
         closeTtBatchReceipt();
         window.open('receipt.html?receipt_no=' + encodeURIComponent(res.receipt_no), '_blank');
@@ -1608,6 +1608,9 @@
             });
           }
 
+          // Every stay sold by the night is RD: walk-in, OTA and agents (owner 2026-12-24).
+          if (hasDaily) typeSelect.value = 'RD';
+
           // Doc types to issue for this transaction. At The Moment (VAT) the
           // rent (RR, exempt) and the utilities/furniture (RM, tax invoice) split
           // into separate documents; deposits are always RA. At The Precious
@@ -1630,7 +1633,10 @@
           // issuing RR first on a rent+deposit txn hid the section and the RA
           // could never be issued (the worker always allowed it — see
           // findActiveReceiptForTxn, which is per-type).
-          var splitTypes = allTypes.filter(function(ty) { return issuedTypes.indexOf(ty) < 0; });
+          // RD and RR hold the same rent: a stay receipted as RR before the RD rule is done.
+          var splitTypes = allTypes.filter(function(ty) {
+            return issuedTypes.indexOf(ty) < 0 && !(ty === 'RD' && issuedTypes.indexOf('RR') >= 0) && !(ty === 'RR' && issuedTypes.indexOf('RD') >= 0);
+          });
           if (allTypes.length === 0 && issuedTypes.length === 0) splitTypes = [typeSelect.value];
           if (splitTypes.length > 0) {          // otherwise every document is issued
 

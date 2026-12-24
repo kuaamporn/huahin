@@ -399,10 +399,11 @@
         var unitLabel = 'รายการ';
 
         var catLower = (item.category || '').toLowerCase();
-        if (catLower === 'rent' || catLower === 'monthly rent' || catLower === 'daily rent' || catLower === 'bk rent' || catLower === 'exp rent') {
+        if (catLower === 'rent' || catLower === 'monthly rent' || catLower === 'daily rent' || catLower === 'bk rent' || catLower === 'exp rent' || (b && (catLower === 'as rent' || catLower === 'tt rent'))) {
           description = 'ค่าเช่าห้อง/room rent';
           var isMonthly = t.category === 'monthly rent' || t.category === 'rent' || (b && b.booking_type === 'monthly') || catLower === 'monthly rent';
-          unitLabel = isMonthly ? 'เดือน' : 'วัน';
+          // Booking.com / Expedia are priced per stay, not per night.
+          unitLabel = isMonthly ? 'เดือน' : (catLower === 'bk rent' || catLower === 'exp rent') ? 'รายการ' : 'วัน';
 
           if (b) {
             if (r.receipt_type === 'RD') {
