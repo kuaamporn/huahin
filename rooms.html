@@ -328,10 +328,10 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
       </select>
     </div>
     <div class="frow">
-      <div class="fg"><label class="fl" data-i18n="rooms.property">โครงการ</label><select class="fs" id="mProp" onchange="updateRooms()">
+      <div class="fg"><label class="fl" data-i18n="rooms.property">โครงการ</label><select class="fs" id="mProp" onchange="updateRooms(); setDefaultRate(); calcP()">
         <option value="precious">The Precious</option><option value="moment">The Moment</option>
       </select></div>
-      <div class="fg"><label class="fl" data-i18n="rooms.room">ห้อง</label><select class="fs" id="mRoom"></select></div>
+      <div class="fg"><label class="fl" data-i18n="rooms.room">ห้อง</label><select class="fs" id="mRoom" onchange="setDefaultRate(); calcP()"></select></div>
     </div>
     <div id="booking-fields">
     <div class="fg">
@@ -606,7 +606,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
 <div class="toast" id="toast"></div>
 
-<script src="i18n.js?v=0fc25a2f"></script>
+<script src="i18n.js?v=09dbbc58"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=ac47cbef"></script>
 <script src="ui.js?v=c2dec6fe"></script>
@@ -1195,11 +1195,12 @@ function openBook(rid, date, prop, endDate){
 
   var defaultRoom = ROOMS.find(function(x){ return x.roomId === rid; });
   var defaultRate = defaultRoom ? defaultRoom.rate : 0;
-  document.getElementById('mRate').value = defaultRate || '';
+  extendMode = false;
+  document.getElementById('mRate').value = '';
+  setDefaultRate();
   document.getElementById('mRate').dataset.baseRate = defaultRate || '';
 
   document.getElementById('cwarn').style.display = 'none';
-  extendMode = false;
   document.getElementById('mLeaseType').value = 'fixed';
   setFirstEnd('cycle');
   syncLeaseUi();
@@ -1210,6 +1211,18 @@ function openBook(rid, date, prop, endDate){
 
 function closeMod(e){ if(e && e.target!==e.currentTarget) return; document.getElementById('mbg').classList.remove('open'); }
 function plusMonth(ci){ var d = pd(ci); d.setMonth(d.getMonth()+1); return dk(d); }
+
+// Starting rate per booking type, in the unit that type uses. Booking.com / Expedia is the total
+// from the OTA's e-mail, so nothing can be suggested. A rate the user typed is never replaced.
+var DAILY_RATE = { walkin: 690, AS: 600, 'Thai Tour': 600 }; // THB per night (walkin: owner 2026-12-25)
+var autoRate = '';
+function setDefaultRate(){
+  var el = document.getElementById('mRate');
+  if (extendMode || (el.value !== '' && el.value !== autoRate)) return;
+  var room = ROOMS.find(function(x){ return x.roomId === document.getElementById('mRoom').value; });
+  autoRate = String((selBT === 'monthly' ? room && room.rate : DAILY_RATE[selBT]) || '');
+  el.value = autoRate;
+}
 
 function selType(t, el){
   // The form opens with one month. Leaving monthly with that default untouched means 1 night;
@@ -1223,6 +1236,7 @@ function selType(t, el){
     }
   }
   selBT=t;
+  setDefaultRate();
   document.querySelectorAll('.tbtn').forEach(function(x){x.classList.remove('sel');});
   el.classList.add('sel');
 
@@ -1230,9 +1244,6 @@ function selType(t, el){
   if (t === 'walkin' || t === 'Booking.com' || t === 'Expedia.com' || t === 'AS' || t === 'Thai Tour') {
     document.getElementById('mDep').value = '0';
     document.getElementById('mCardDepQty').value = '1';
-    if ((t === 'AS' || t === 'Thai Tour') && !parseFloat(document.getElementById('mRate').value)) {
-      document.getElementById('mRate').value = '600';
-    }
   } else if (t === 'monthly') {
     document.getElementById('mDep').value = '8000';
     document.getElementById('mCardDepQty').value = '1';
@@ -1412,6 +1423,7 @@ function saveBook(){
 
   if(!guest){ showToast(t('rooms.enter_guest'),'err'); return; }
   if(!ci||!co){ showToast(t('rooms.enter_dates'),'err'); return; }
+  if(selBT !== 'monthly' && document.getElementById('mRate').value === ''){ showToast(t('rooms.enter_rate'),'err'); return; } // 0 must be typed
   if(rate < 0){ showToast(t('rooms.rate_negative'),'err'); return; }
   if(dep < 0){ showToast(t('rooms.dep_negative'),'err'); return; }
   if(cardPrice < 0 || cardQty < 0){ showToast(t('rooms.card_negative'),'err'); return; }
