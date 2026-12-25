@@ -378,6 +378,7 @@
               <option value="RR" data-i18n="fin.rr">RR (ค่าเช่า/รายเดือน)</option>
               <option value="RD" data-i18n="fin.rd">RD (รายวัน/Walk-in)</option>
               <option value="RA" data-i18n="fin.ra">RA (เงินมัดจำ)</option>
+              <option value="RM" data-i18n="fin.rm">RM (น้ำ ไฟ เฟอร์นิเจอร์)</option>
             </select>
           </div>
           <div style="flex: 1; min-width: 120px;">
@@ -597,7 +598,7 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=09dbbc58"></script>
+  <script src="i18n.js?v=97f37b8e"></script>
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=ac47cbef"></script>
   <script src="ui.js?v=c2dec6fe"></script>
@@ -1647,6 +1648,8 @@
           // into separate documents; deposits are always RA. At The Precious
           // (no VAT) RR carries rent + other. See docs/design-vat-wht-doctypes.md.
           var isMoment = (t.property_id === 'moment');
+          var rmOption = typeSelect.querySelector('option[value="RM"]');
+          rmOption.hidden = rmOption.disabled = !isMoment;
           var allTypes = [];
           if (isMoment) {
             if (hasRent) allTypes.push('RR');
