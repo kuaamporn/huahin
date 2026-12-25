@@ -1159,10 +1159,7 @@ function openBook(rid, date, prop, endDate){
   if(rid) document.getElementById('mRoom').value = rid;
   var ci = date || dk(TODAY);
   var co = endDate;
-  if (!co) {
-    var coD = new Date(pd(ci)); coD.setMonth(coD.getMonth()+1);
-    co = dk(coD);
-  }
+  if (!co) co = plusMonth(ci);
   document.getElementById('mIn').value = ci;
   document.getElementById('mOut').value = co;
 
@@ -1170,7 +1167,8 @@ function openBook(rid, date, prop, endDate){
   document.getElementById('mNights').value = nights;
 
   // Auto-select type based on duration
-  var isLessThanMonth = nights < 30;
+  // (no end date given = the one-month default, monthly even in February)
+  var isLessThanMonth = !!endDate && nights < 30;
   selBT = isLessThanMonth ? 'walkin' : 'monthly';
   var btns = document.querySelectorAll('.tbtn');
   btns.forEach(function(e,i){ e.classList.toggle('sel', isLessThanMonth ? i===1 : i===0); });
@@ -1211,7 +1209,19 @@ function openBook(rid, date, prop, endDate){
 }
 
 function closeMod(e){ if(e && e.target!==e.currentTarget) return; document.getElementById('mbg').classList.remove('open'); }
+function plusMonth(ci){ var d = pd(ci); d.setMonth(d.getMonth()+1); return dk(d); }
+
 function selType(t, el){
+  // The form opens with one month. Leaving monthly with that default untouched means 1 night;
+  // going back to monthly with 1 night means one month. Dates the user typed are kept.
+  var ci = document.getElementById('mIn').value, co = document.getElementById('mOut').value;
+  if (!extendMode && ci) {
+    if (selBT === 'monthly' && t !== 'monthly' && co === plusMonth(ci)) {
+      document.getElementById('mNights').value = 1; onNightsInput();
+    } else if (selBT !== 'monthly' && t === 'monthly' && dd(ci, co) === 1) {
+      document.getElementById('mOut').value = plusMonth(ci); onCheckoutChange();
+    }
+  }
   selBT=t;
   document.querySelectorAll('.tbtn').forEach(function(x){x.classList.remove('sel');});
   el.classList.add('sel');
