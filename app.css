@@ -101,7 +101,27 @@ button:disabled, .btn:disabled { opacity: .5; cursor: not-allowed; }
   .ftab, .tab-btn, .ptab { flex: 0 0 auto; }
 
   /* Any grid of cards collapses to one column rather than squeezing. */
-  .summary, .summary-grid, .grid-2, .charts-row, .modal-grid, .frow { grid-template-columns: 1fr; }
+  .grid-2, .charts-row, .modal-grid, .frow { grid-template-columns: 1fr; }
 
   h1 { font-size: 20px; }
+
+  /* `body` prefix: these must beat the page's own (later) rules of equal weight. */
+  body input:not([type="checkbox"]):not([type="radio"]), body select, body textarea { font-size: 16px !important; }
+  body .btn-signout { display: inline-flex; align-items: center; min-height: 44px; flex-shrink: 0; }
+  body .topbar, body .userbar, body .dash-topbar { margin-bottom: 14px; padding-bottom: 8px; }
+
+  /* Stat cards: two small ones per row, so the list below is on the first screen. */
+  body .summary, body .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  body .summary .stat { padding: 12px 6px; border-radius: 16px; }
+  body .summary .stat .n { font-size: 20px; }
+  body .card-section { padding: 16px; border-radius: 18px; margin-bottom: 14px; }
+
+  /* Dialogs slide up from the bottom edge and use the full width. */
+  body .modal-overlay { align-items: flex-end; padding: 0; }
+  body .modal-box { max-width: 100% !important; max-height: 92vh; max-height: 92dvh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 18px 16px; }
+}
+
+/* A tap leaves :hover stuck on touch screens — no zoomed cards there. */
+@media (hover: none) {
+  .card:hover, .stat:hover, .card-section:hover { transform: none !important; }
 }

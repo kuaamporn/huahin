@@ -7,7 +7,7 @@
 <title>Room Availability — The Precious / The Moment</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
-@import url('app.css');
+@import url('app.css?v=204b212b');
 :root{
   /* Board-only tokens. Palette/base come from app.css above. */
   --p:#3B82F6;--p2:#7C3AED;--pn:#1E40AF;
@@ -115,6 +115,9 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 .ph td{background:#F8FAFC!important;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;padding:6px 12px!important;border-bottom:2px solid!important;font-family:'Lexend',sans-serif}
 .ph.precious td{color:var(--pn);border-bottom-color:var(--p)!important}
 .ph.moment td{color:var(--mn);border-bottom-color:var(--m)!important}
+.rcol{width:165px}
+.gantt td.rc:not([colspan]){padding:0 6px 0 10px}
+.rlabel{position:sticky;left:12px}
 .fh td{background:#F1F5F9!important;color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:1px;padding:4px 12px!important;border-bottom:1px solid var(--border)!important}
 .bar{position:absolute;top:3px;bottom:3px;border-radius:4px;display:flex;align-items:center;padding:0 7px;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5;cursor:pointer;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 .bar:hover{filter:brightness(1.1);z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -173,21 +176,77 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
 .loading{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 ::-webkit-scrollbar{width:5px;height:5px} ::-webkit-scrollbar-track{background:var(--bg)} ::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:3px}
-@media (max-width: 800px) {
-  .topbar-main { flex-direction: column; align-items: stretch; padding: 8px 12px; gap: 8px; }
-  .topbar-brand-section { flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
-  .topbar-links { flex-wrap: wrap; gap: 6px 10px; width: 100%; }
-  .topbar-user-section { width: 100%; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 6px; }
-  .topbar-sub { flex-direction: column; align-items: stretch; padding: 4px 12px 8px; gap: 8px; }
-  .prop-tabs { justify-content: center; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-  .ptab { padding: 8px 12px; font-size: 12px; }
-  .board-controls { justify-content: space-between; width: 100%; }
-  .timeline-nav { gap: 2px; }
-  .btn { padding: 6px 10px; font-size: 11px; }
+@media (max-width: 768px) {
+  /* Phone: everything above the board is four thin rows, so the board gets the screen. */
+  body { padding-bottom: 0; }
+  #main-screen { height: calc(100vh - var(--hh-tabbar, 0px)) !important; height: calc(100dvh - var(--hh-tabbar, 0px)) !important; }
+  body .topbar { flex-flow: row wrap; align-items: center; margin: 0; padding: 0; }
+  .topbar-sub { display: contents; }
+  .topbar-main { order: 1; padding: 0 8px 0 0; border: none; }
+  .topbar-brand, .user-badge { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .btn-signout { padding: 0 8px; background: none; border: none; }
+  .prop-tabs { flex: 1; min-width: 0; }
+  .ptab .pdot { display: none; }
+  .ptab { padding: 0 9px; min-height: 46px; gap: 5px; }
+  .board-controls { order: 2; width: 100%; gap: 8px; padding: 6px 10px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--border); }
+  .board-controls::-webkit-scrollbar { display: none; }
+  .timeline-nav { order: 1; } #companiesBtn, #roomDetailsBtn, #longStayBtn { order: 2; }
+  .btn { padding: 8px 14px; font-size: 14px; justify-content: center; }
+  .board-controls .btn { white-space: nowrap; flex-shrink: 0; }
+
+  .statsbar { flex-direction: column; }
+  .sgroup { border: none; width: 100%; }
+  .sgroup:only-child .sglabel { display: none; }
+  .sglabel { writing-mode: horizontal-tb; transform: none; width: 62px; flex-shrink: 0; padding: 2px; letter-spacing: 0; text-align: center; }
+  .stat { flex: 1; min-width: 0; padding: 3px 2px; }
+  .sv { font-size: 16px; line-height: 1.3; } .sl { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
+
+  .controls { padding: 6px 10px; gap: 6px; }
+  .sbox { min-width: 0; flex: 1 1 120px; padding: 0 9px; }
+  .controls .ftabs { flex: 1 1 150px; min-width: 0; }
+  .ftab { display: flex; align-items: center; min-height: 38px; padding: 0 12px; font-size: 13px; }
+  .datesbtn { display: flex; padding: 0; width: 44px; flex-shrink: 0; }
+  .dpair { display: none; order: 9; width: 100%; padding: 0 10px; }
+  .controls.show-dates .dpair { display: flex; }
+  .dpair input { flex: 1; width: auto; min-width: 0; }
+  .chip { padding: 9px 14px; font-size: 14px; }
+
+  .rcol { width: 112px; }
+  .rc { width: 112px; min-width: 112px; max-width: 112px; }
+  .rc:not([colspan]) { overflow: hidden; }
+  .rn { font-size: 14px; white-space: nowrap; } .rs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gantt td { height: 42px; } .fh td, .ph td { height: auto; }
+  .bar { font-size: 12px; }
+  .legend { flex-wrap: nowrap; overflow-x: auto; padding: 5px 10px; white-space: nowrap; scrollbar-width: none; }
+  .leg { flex-shrink: 0; }
+
+  .detail { width: 100%; padding: 16px; }
+  .dclose { position: sticky; float: right; top: 0; width: 44px; z-index: 1; }
+  .df { display: flex; gap: 12px; margin-bottom: 8px; } .df label { flex: 0 0 112px; font-size: 13px; line-height: 21px; letter-spacing: 0; }
+  .df span { min-width: 0; }
+  .dactions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px !important; }
+  .dactions .btn { min-height: 50px; }
+  .dactions .btn-red { order: 1; color: var(--warn); border: 1px solid var(--warn); background: none; }
+  .dactions .btn[onclick="closeDetail()"] { order: 2; grid-column: 1 / -1; }
+
+  /* Dialogs: full-width sheet from the bottom, title and confirm buttons always in view. */
+  .mbg { align-items: flex-end !important; }
+  .mbg .modal { width: 100% !important; max-width: 100% !important; max-height: 94vh !important; max-height: 94dvh !important; padding: 16px !important; border-radius: 20px 20px 0 0 !important; }
+  .mhdr { position: sticky; top: -16px; z-index: 5; margin: -16px -16px 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .mx { width: 44px; }
+  .mfoot { position: sticky; bottom: -16px; z-index: 5; margin: 16px -16px -16px !important; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+  .mfoot .btn { min-height: 50px; font-size: 16px; }
+  .fl { font-size: 13px; letter-spacing: 0; }
   .tbtns { grid-template-columns: 1fr 1fr; }
-  .tbtn-icon { font-size: 18px; }
-  .frow { grid-template-columns: 1fr; }
+  .tbtn { display: flex; align-items: center; justify-content: center; min-height: 46px; font-size: 14px; }
+  .frow { grid-template-columns: 1fr; gap: 0 10px; }
+  .frow.pair { grid-template-columns: 1fr 1fr; }
+  .frow.dates { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .frow.dates .fg:nth-child(2) { order: 1; grid-column: 1 / -1; width: auto !important; }
+  .frow.dates input { padding: 10px 8px; }
+  .quick a { display: inline-block; padding: 9px 6px; font-size: 14px; }
 }
+@media (min-width: 769px) { .datesbtn { display: none; } }
 </style>
 </head>
 <body>
@@ -231,6 +290,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
   <div class="controls">
     <div class="sbox"><span>🔍</span><input type="text" id="srch" data-i18n-attr="placeholder:rooms.search_ph" placeholder="ค้นหาผู้เข้าพัก, ห้อง…" oninput="applyFilters()"></div>
+    <button class="btn btn-o datesbtn" id="datesBtn" type="button" onclick="this.parentNode.classList.toggle('show-dates')" data-i18n-attr="aria-label:rooms.pick_dates,title:rooms.pick_dates" aria-label="หาห้องว่างตามวันที่">📅</button>
     <div class="dpair"><span>📅</span><input type="date" id="fIn" onchange="checkAvail()"><span>→</span><input type="date" id="fOut" onchange="checkAvail()"></div>
     <div class="ftabs" id="ftabs"></div>
   </div>
@@ -345,7 +405,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
       <label class="fl" data-i18n="rooms.res_deposit">เงินมัดจำการจอง (฿)</label>
       <input class="fi" type="number" id="mResDep" value="0" min="0" oninput="calcP()" data-i18n-attr="placeholder:rooms.res_deposit_ph" placeholder="จำนวนเงินมัดจำเพื่อกันห้อง...">
     </div>
-    <div class="frow" style="display: flex; gap: 10px; align-items: center;">
+    <div class="frow dates" style="display: flex; gap: 10px; align-items: center;">
       <div class="fg" style="flex: 1; min-width: 0;">
         <label class="fl" data-i18n="rooms.checkin">เช็คอิน</label>
         <input class="fi" type="date" id="mIn" onchange="onCheckinChange()">
@@ -359,7 +419,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
         <input class="fi" type="date" id="mOut" onchange="onCheckoutChange()">
       </div>
     </div>
-    <div class="frow">
+    <div class="frow pair">
       <div class="fg">
         <label class="fl" data-i18n="rooms.rate_baht">ค่าเช่า (฿)</label>
         <input class="fi" type="number" id="mRate" min="0" oninput="calcP()">
@@ -367,7 +427,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
       </div>
       <div class="fg"><label class="fl" data-i18n="rooms.damage_deposit_baht">เงินประกันความเสียหาย (฿)</label><input class="fi" type="number" id="mDep" min="0" oninput="calcP()"></div>
     </div>
-    <div class="frow">
+    <div class="frow pair">
       <div class="fg"><label class="fl" data-i18n="rooms.card_deposit_baht">ค่ามัดจำคีย์การ์ด (฿)</label><input class="fi" type="number" id="mCardDepPrice" min="0" value="500" oninput="calcP()"></div>
       <div class="fg"><label class="fl" data-i18n="rooms.card_qty">จำนวนคีย์การ์ด</label><input class="fi" type="number" id="mCardDepQty" min="0" value="0" oninput="calcP()"></div>
     </div>
@@ -383,7 +443,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
           </select></div>
         <div class="fg"><label class="fl" data-i18n="rooms.first_period_end">รอบชำระแรกถึงวันที่</label>
           <input class="fi" type="date" id="mFirstEnd" onchange="calcP()">
-          <div style="font-size:11px; margin-top:4px;">
+          <div class="quick" style="font-size:11px; margin-top:4px;">
             <a href="#" onclick="setFirstEnd('month'); return false;" data-i18n="rooms.fp_month_end">สิ้นเดือนนี้</a> ·
             <a href="#" onclick="setFirstEnd('next'); return false;" data-i18n="rooms.fp_next_end">สิ้นเดือนหน้า</a> ·
             <a href="#" onclick="setFirstEnd('cycle'); return false;" data-i18n="rooms.fp_cycle">1 เดือน</a>
@@ -404,7 +464,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
       <div class="fg"><label class="fl" data-i18n="rooms.reason">เหตุผล</label><input class="fi" type="text" id="mReason" data-i18n-attr="placeholder:rooms.reason_ph" placeholder="เช่น ซ่อมแอร์, ซ่อมท่อรั่ว, ทาสี…"></div>
     </div>
     <div class="cwarn" id="cwarn"></div>
-    <div style="display:flex;gap:9px;margin-top:16px">
+    <div class="mfoot" style="display:flex;gap:9px;margin-top:16px">
       <button class="btn btn-o" style="flex:1" onclick="closeMod()" data-i18n="rooms.cancel">ยกเลิก</button>
       <button class="btn btn-m" style="flex:2" id="saveBtn" onclick="saveBook()" data-i18n="rooms.confirm_booking">✓ ยืนยันการจอง</button>
     </div>
@@ -432,7 +492,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
       <label class="fl" data-i18n="rooms.last_name">นามสกุล *</label>
       <input class="fi" type="text" id="cLastName" required data-i18n-attr="placeholder:rooms.last_name_ph" placeholder="นามสกุล">
     </div>
-    <div class="fg"><label class="fl" data-i18n="rooms.mobile">เบอร์โทรศัพท์</label><input class="fi" type="text" id="cPhone" data-i18n-attr="placeholder:rooms.mobile_ph" placeholder="เช่น 0812345678"></div>
+    <div class="fg"><label class="fl" data-i18n="rooms.mobile">เบอร์โทรศัพท์</label><input class="fi" type="tel" id="cPhone" data-i18n-attr="placeholder:rooms.mobile_ph" placeholder="เช่น 0812345678"></div>
     <div class="fg"><label class="fl" data-i18n="rooms.email">อีเมล</label><input class="fi" type="email" id="cEmail" data-i18n-attr="placeholder:rooms.email_ph" placeholder="เช่น guest@example.com"></div>
     <div class="fg"><label class="fl" data-i18n="rooms.id_passport">บัตรประชาชน / พาสปอร์ต</label><input class="fi" type="text" id="cIdCard" data-i18n-attr="placeholder:rooms.id_passport_ph" placeholder="เลขบัตรประชาชนหรือพาสปอร์ต"></div>
     <div class="fg" style="margin-bottom:12px;">
@@ -454,7 +514,7 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
     <div class="fg"><label class="fl" data-i18n="rooms.address">ที่อยู่</label><textarea class="fta" id="cAddress" style="height: 60px;" data-i18n-attr="placeholder:rooms.address_ph" placeholder="ที่อยู่สำหรับจัดส่งเอกสาร..."></textarea></div>
     <div class="fg"><label class="fl" data-i18n="rooms.notes">หมายเหตุ</label><textarea class="fta" id="cNotes" style="height: 60px;" data-i18n-attr="placeholder:rooms.notes_ph" placeholder="คำขอพิเศษ, ความชอบ..."></textarea></div>
     <div class="cwarn" id="cus-warn"></div>
-    <div style="display:flex;gap:9px;margin-top:16px">
+    <div class="mfoot" style="display:flex;gap:9px;margin-top:16px">
       <button class="btn btn-o" style="flex:1" onclick="closeCusModal()" data-i18n="rooms.cancel">ยกเลิก</button>
       <button class="btn btn-m" style="flex:2" onclick="saveCustomer()" data-i18n="rooms.save_guest">✓ บันทึกผู้เข้าพัก</button>
     </div>
@@ -546,9 +606,9 @@ body{background:var(--bg);color:var(--text);font-family:'Source Sans 3','Inter',
 
 <div class="toast" id="toast"></div>
 
-<script src="i18n.js?v=90bb8544"></script>
+<script src="i18n.js?v=0fc25a2f"></script>
   <script src="session.js?v=f661977c"></script>
-  <script src="nav.js?v=b5344bde"></script>
+  <script src="nav.js?v=ac47cbef"></script>
 <script src="ui.js?v=c2dec6fe"></script>
 <script>
 // =====================================================================
@@ -940,7 +1000,7 @@ function render(){
     return a.roomId.localeCompare(b.roomId);
   });
 
-  var html = '<colgroup><col style="width:165px;">';
+  var html = '<colgroup><col class="rcol">';
   dates.forEach(function(){
     html += '<col style="width:40px;">';
   });
@@ -960,13 +1020,13 @@ function render(){
   rooms.forEach(function(room){
     if(activeProp==='combined' && room.propertyId!==lastProp){
       lastProp = room.propertyId; lastFloor='';
-      html += '<tr class="ph '+room.propertyId+'"><td class="rc" colspan="'+(dates.length+1)+'">'+(room.propertyId==='precious'?'🏢 The Precious':'🏙 The Moment')+'</td></tr>';
+      html += '<tr class="ph '+room.propertyId+'"><td class="rc" colspan="'+(dates.length+1)+'"><span class="rlabel">'+(room.propertyId==='precious'?'🏢 The Precious':'🏙 The Moment')+'</span></td></tr>';
     }
     var fk = room.propertyId+'_'+room.floor;
     if(fk!==lastFloor){
       lastFloor = fk;
       var fl = (room.floor===1&&room.propertyId==='moment') ? t('rooms.floor_g_commercial') : (room.floor===8?t('rooms.floor_8_ph'):t('rooms.floor_n', room.floor));
-      html += '<tr class="fh"><td class="rc" colspan="'+(dates.length+1)+'">'+fl+'</td></tr>';
+      html += '<tr class="fh"><td class="rc" colspan="'+(dates.length+1)+'"><span class="rlabel">'+fl+'</span></td></tr>';
     }
 
     var tcolor = tc(room.roomType), tlabel = tl(room.roomType);
@@ -1027,7 +1087,9 @@ function render(){
 
 function scrollToday(){
   var th = document.querySelector('th[data-date="'+dk(TODAY)+'"]');
-  if(th){ var w = document.getElementById('gwrap'); w.scrollLeft = th.offsetLeft - w.offsetWidth/2 + 17; }
+  if(th){ var w = document.getElementById('gwrap'); 
+    // Phone: today sits next to the room column (with yesterday), so the days ahead fill the screen.
+    w.scrollLeft = matchMedia('(max-width: 768px)').matches ? th.offsetLeft - w.querySelector('th.rc').offsetWidth - 40 : th.offsetLeft - w.offsetWidth/2 + 17; }
 }
 
 function checkAvail(){

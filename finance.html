@@ -7,7 +7,7 @@
   <title data-i18n="fin.title">การเงิน — The Precious Moment</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
-    @import url('app.css');
+    @import url('app.css?v=204b212b');
     h1 { font-size: 22px; margin: 0 0 4px; font-family: 'Lexend', sans-serif; }
     .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
     .topbar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
@@ -106,10 +106,41 @@
       .topbar-header { flex-direction: row; justify-content: space-between; align-items: center; }
       .topbar h1 { font-size: 18px; }
       .toplinks { gap: 6px 12px; }
-      .toolbar { flex-direction: column; align-items: stretch; }
-      .actions-row { flex-direction: column; align-items: stretch; }
-      .actions-row input { max-width: 100% !important; }
+      .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+      .toolbar label { margin: 0 0 4px; }
+      .toolbar > :first-child, .toolbar > button { grid-column: 1 / -1; }
+      .toolbar input { max-width: 100% !important; }
+      .actions-row > * { flex: 1 1 calc(50% - 4px); font-size: 14px; }
+      .actions-row input { max-width: 100% !important; flex-basis: 100%; }
+      .actions-row select { max-width: 100% !important; }
       .modal-grid { grid-template-columns: 1fr; }
+      .item-row { grid-template-columns: 1fr 1fr; }
+      .item-row > :first-child { grid-column: 1 / -1; }
+      .item-row .remove-item-btn { height: 44px; }
+
+      /* Transactions: each row becomes a card, no sideways scrolling to reach the buttons. */
+      .txn-table { min-width: 0 !important; background: none; border: none; border-radius: 0; overflow: visible; }
+      .txn-table > thead { display: none; }
+      .txn-table > tbody { display: block; }
+      .txn-table > tbody > tr:not([data-idx]) { display: block; }
+      .txn-table > tbody > tr:not([data-idx]) > td { display: block; }
+      .txn-table > tbody > tr[data-idx] {
+        display: grid; grid-template-columns: 36px 1fr auto; gap: 4px 6px; align-items: center;
+        grid-template-areas: "x date amt" "x type room" "x cat cat" "x who who" "x note note" "act act act";
+        background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 12px 12px 4px; margin-bottom: 10px;
+      }
+      .txn-table > tbody > tr[data-idx] > td { padding: 0; border: none; font-size: 14px; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(1) { grid-area: x; align-self: stretch; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(2) { grid-area: date; color: var(--muted); }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(3) { grid-area: type; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(4) { display: none; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(5) { grid-area: room; font-weight: 600; text-align: right; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(6) { grid-area: cat; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(7) { grid-area: amt; font-size: 17px; text-align: right; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(8) { grid-area: who; font-weight: 600; overflow-wrap: anywhere; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(9) { grid-area: note; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+      .txn-table > tbody > tr[data-idx] > td:nth-child(10) { grid-area: act; display: flex; gap: 8px; padding: 6px 0 0 8px; }
+      .txn-table .row-action-btn { flex: 1; margin: 0 !important; font-size: 14px; border-radius: 10px !important; }
     }
   </style>
 </head>
@@ -202,7 +233,7 @@
       </div>
 
       <div style="overflow-x: auto;">
-      <table style="min-width: 1000px;">
+      <table class="txn-table" style="min-width: 1000px;">
         <thead>
           <tr><th style="width:40px;"></th><th data-i18n="fin.col_date">วันที่</th><th data-i18n="fin.col_type">ประเภท</th><th data-i18n="fin.col_property">อาคาร</th><th data-i18n="fin.col_room">ห้อง</th><th data-i18n="fin.col_category">หมวด</th><th data-i18n="fin.col_amount">จำนวนเงิน</th><th data-i18n="fin.col_guest_vendor">ผู้เข้าพัก/ผู้ขาย</th><th data-i18n="fin.col_notes">หมายเหตุ</th><th data-i18n="fin.col_actions">การจัดการ</th></tr>
         </thead>
@@ -212,9 +243,9 @@
       </table>
       </div>
       <div id="finance-pagination" class="no-print" style="display:flex;align-items:center;justify-content:center;gap:15px;margin-top:20px;font-size:13px;font-weight:600;">
-        <button id="btn-page-prev" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;" data-i18n="fin.prev_page">&lt; ก่อนหน้า</button>
+        <button id="btn-page-prev" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;" data-i18n="fin.prev_page">‹ ก่อนหน้า</button>
         <span id="page-indicator" style="color:var(--muted);"></span>
-        <button id="btn-page-next" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;" data-i18n="fin.next_page">ถัดไป &gt;</button>
+        <button id="btn-page-next" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;" data-i18n="fin.next_page">ถัดไป ›</button>
       </div>
     </div>
   </div>
@@ -566,9 +597,9 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=90bb8544"></script>
+  <script src="i18n.js?v=0fc25a2f"></script>
   <script src="session.js?v=f661977c"></script>
-  <script src="nav.js?v=b5344bde"></script>
+  <script src="nav.js?v=ac47cbef"></script>
   <script src="ui.js?v=c2dec6fe"></script>
   <script>
     // =====================================================================

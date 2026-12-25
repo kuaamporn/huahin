@@ -7,7 +7,7 @@
   <title>The Precious Moment System</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
-    @import url('app.css');
+    @import url('app.css?v=204b212b');
     /* Single-column sign-in / check-in page — narrower than the data pages. */
     :root { --wrap: 480px; }
     body { min-height: 100dvh; }
@@ -377,9 +377,9 @@
   </div>
 
   <!-- QR scanning library (lightweight, free, no API key needed) -->
-  <script src="i18n.js?v=90bb8544"></script>
+  <script src="i18n.js?v=0fc25a2f"></script>
   <script src="session.js?v=f661977c"></script>
-  <script src="nav.js?v=b5344bde"></script>
+  <script src="nav.js?v=ac47cbef"></script>
   <script src="ui.js?v=c2dec6fe"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
   <script>
@@ -1253,9 +1253,9 @@
                   var confirmBtn = '';
 
                   if (task.type === 'housekeeping') {
-                    confirmBtn = '<button class="btn-secondary" style="margin-top:8px;padding:6px 12px;font-size:13px;width:auto;" onclick="completeTask(\'housekeeping\', \''+task.roomId+'\', \''+task.date+'\')">' + t('index.confirm_cleaned') + '</button>';
+                    confirmBtn = '<button class="btn-primary" style="margin-top:10px;min-height:50px;font-size:16px;" onclick="completeTask(\'housekeeping\', \''+task.roomId+'\', \''+task.date+'\')">' + t('index.confirm_cleaned') + '</button>';
                   } else {
-                    confirmBtn = '<button class="btn-secondary" style="margin-top:8px;padding:6px 12px;font-size:13px;width:auto;" onclick="completeTask(\'technician\', \''+task.roomId+'\', \'\')">' + t('index.confirm_repaired') + '</button>';
+                    confirmBtn = '<button class="btn-primary" style="margin-top:10px;min-height:50px;font-size:16px;" onclick="completeTask(\'technician\', \''+task.roomId+'\', \'\')">' + t('index.confirm_repaired') + '</button>';
                   }
 
                   groupHtml += '<div style="background:'+badgeColor+'05;border-left:4px solid '+propColor+';border-radius:8px;padding:8px 12px;margin-bottom:6px;box-shadow:0 1px 2px rgba(0,0,0,0.02);">' +
