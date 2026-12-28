@@ -116,17 +116,17 @@
     <!-- TAB 3: OTA Payout Reports -->
     <div id="tab-ota" style="display:none;">
       <h2>OTA Payout Reports — Booking.com & Expedia → SCB</h2>
-      <p style="color:var(--muted);font-size:13px;margin-top:4px;">Upload a Booking.com CSV or Expedia remittance CSV. Each payout batch is matched against an unmatched SCB deposit line and individual guest invoices.</p>
+      <p style="color:var(--muted);font-size:13px;margin-top:4px;">Upload the CSV files exactly as downloaded from Booking.com or Expedia (several at once is fine). Each payout batch is matched against an unmatched SCB deposit line and individual guest invoices.</p>
 
       <div style="background:#F8FAFC;border-radius:16px;padding:16px;margin:16px 0;">
         <h3 style="font-size:15px;margin-bottom:12px;">Import New Payout Report</h3>
         <div class="import-box">
           <select id="ota-platform" onchange="toggleAsMode()">
-            <option value="Booking.com">Booking.com (CSV — Payout ID col 16)</option>
-            <option value="Expedia">Expedia (CSV — from PDF extractor)</option>
+            <option value="Booking.com">Booking.com (Finance → Payout info → CSV)</option>
+            <option value="Expedia">Expedia (payments list + bookings files, select together)</option>
             <option value="AS">AS (monthly transfer — select pending bookings)</option>
           </select>
-          <input type="file" id="ota-file" accept=".csv">
+          <input type="file" id="ota-file" accept=".csv" multiple>
           <button class="btn btn-primary" onclick="parseAndImportOta()">Import Payout</button>
         </div>
         <div id="as-import-box" style="display:none;margin-top:12px;">
@@ -173,6 +173,7 @@
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=ac47cbef"></script>
   <script src="ui.js?v=c2dec6fe"></script>
+  <script src="ota-files.js?v=24773d1e"></script>
   <script>
     const WORKER_API_URL = 'https://huahin-api.huahin.workers.dev';
     let sessionToken = '';
@@ -461,82 +462,20 @@
     async function parseAndImportOta() {
       const platform = document.getElementById('ota-platform').value;
       if (platform === 'AS') return alert('Use the AS section below: select pending bookings and click "Create AS Payout Batch".');
-      const file = document.getElementById('ota-file').files[0];
-      if (!file) return alert('Please select a CSV file.');
+      const files = [...document.getElementById('ota-file').files];
+      if (!files.length) return alert('Please select a CSV file.');
 
       const statusEl = document.getElementById('ota-import-status');
-      statusEl.innerHTML = '<p style="color:var(--muted);">Parsing file…</p>';
-
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        const text = e.target.result;
-        const rows = text.split('\n').map(r => r.split(',').map(c => c.trim().replace(/^"|"$/g, '')));
-        if (rows.length < 2) {
-          statusEl.innerHTML = '<p style="color:var(--err);">File appears empty.</p>';
-          return;
+      const show = (text, color) => { const p = document.createElement('p'); p.style.cssText = `color:var(--${color});font-weight:600;`; p.textContent = text; statusEl.append(p); };
+      statusEl.textContent = '';
+      try {
+        for (const b of otaBatches(platform, await Promise.all(files.map(f => f.text())))) {
+          const r = await api('reconcileImportOtaPayout', [sessionToken, platform, b.payoutRef, b.payoutDate, b.items]);
+          if (r.ok) show(`${platform} ${b.payoutRef} (${b.payoutDate}): ${r.itemsImported} bookings, ฿${Number(r.netTotal).toLocaleString()}. ${r.bankMatchFound ? 'Bank deposit matched.' : 'No matching SCB deposit yet.'}`, 'go');
+          else show(r.error || 'Import failed.', 'err');
         }
-
-        if (platform === 'Booking.com') {
-          // Group by Payout ID (col 16), rows where Type (col 0) = 'Reservation'
-          const batches = {};
-          rows.slice(1).forEach(row => {
-            if (row.length < 17) return;
-            const type = row[0];
-            if (type !== 'Reservation') return;
-            const payoutId = row[16] || 'UNKNOWN';
-            if (!batches[payoutId]) batches[payoutId] = { items: [], payoutDate: row[1] || '' };
-            const gross = parseFloat(row[9]) || 0;
-            const commission = parseFloat(row[10]) || 0;
-            batches[payoutId].items.push({
-              reservation_ref: row[4] || '',
-              guest_name: row[5] || '',
-              check_in_date: row[6] || '',
-              check_out_date: row[7] || '',
-              gross_amount: gross,
-              commission_amount: Math.abs(commission),
-              net_amount: gross - Math.abs(commission)
-            });
-          });
-
-          let imported = 0, errors = [];
-          for (const [payoutRef, batch] of Object.entries(batches)) {
-            const r = await api('reconcileImportOtaPayout', [sessionToken, 'Booking.com', payoutRef, batch.payoutDate, batch.items]);
-            if (r.ok) imported++;
-            else errors.push(r.error);
-          }
-          statusEl.innerHTML = `<p style="color:var(--go);font-weight:600;">Imported ${imported} Booking.com payout batch(es).${errors.length ? ' Errors: ' + errors.join('; ') : ''}</p>`;
-          loadOtaBatches();
-
-        } else {
-          // Expedia CSV: payout_ref, payout_date, reservation_id, guest_name, checkin, checkout, gross, commission, net
-          const header = rows[0].map(h => h.toLowerCase());
-          const get = (row, key) => {
-            const i = header.indexOf(key);
-            return i >= 0 ? row[i] : '';
-          };
-          let payoutRef = get(rows[1], 'payout_ref') || get(rows[1], 'notice_number') || '';
-          const payoutDate = get(rows[1], 'payout_date') || new Date().toISOString().split('T')[0];
-          const items = rows.slice(1).filter(row => get(row, 'reservation_id') || get(row, 'reservation_ref')).map(row => ({
-            reservation_ref: get(row, 'reservation_id') || get(row, 'reservation_ref'),
-            guest_name: get(row, 'guest_name'),
-            check_in_date: get(row, 'check_in') || get(row, 'checkin'),
-            check_out_date: get(row, 'check_out') || get(row, 'checkout'),
-            gross_amount: parseFloat(get(row, 'gross_amount') || get(row, 'gross')) || 0,
-            commission_amount: parseFloat(get(row, 'commission_amount') || get(row, 'commission')) || 0,
-            net_amount: parseFloat(get(row, 'net_amount') || get(row, 'net')) || 0
-          }));
-          // No reference in the file: build one from its content, so the same file twice is recognised.
-          if (!payoutRef) payoutRef = 'EXPEDIA-' + payoutDate + '-' + items.reduce((s, i) => s + i.net_amount, 0).toFixed(2);
-          const r = await api('reconcileImportOtaPayout', [sessionToken, 'Expedia', payoutRef, payoutDate, items]);
-          if (r.ok) {
-            statusEl.innerHTML = `<p style="color:var(--go);font-weight:600;">Imported Expedia payout ${payoutRef} — ${r.itemsImported} reservations.${r.bankMatchFound ? ' Bank deposit matched.' : ''}</p>`;
-            loadOtaBatches();
-          } else {
-            statusEl.innerHTML = `<p style="color:var(--err);">Error: ${r.error}</p>`;
-          }
-        }
-      };
-      reader.readAsText(file, 'utf-8');
+      } catch (e) { show(e.message, 'err'); }
+      loadOtaBatches();
     }
 
     async function sendImport(accountId, lines, statusEl) {
