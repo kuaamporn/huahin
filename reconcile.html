@@ -400,7 +400,7 @@
     }
 
     async function confirmOtaBatch(batchId) {
-      if (!(await confirmDialog('Confirm this OTA payout batch? Matched bookings are marked paid on the bank date, and the OTA commission is recorded as an expense.', {title:'Confirm payout batch', confirmText:'Confirm'}))) return;
+      if (!(await confirmDialog('Confirm this OTA payout batch? Matched bookings are marked paid on the bank date, and the OTA commission is recorded as an expense (Booking.com from 2027: its monthly invoice records it instead).', {title:'Confirm payout batch', confirmText:'Confirm'}))) return;
       const r = await api('reconcileConfirmOtaBatch', [sessionToken, batchId]);
       if (r.ok) {
         loadOtaBatches();
