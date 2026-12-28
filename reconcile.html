@@ -173,7 +173,7 @@
   <script src="session.js?v=f661977c"></script>
   <script src="nav.js?v=ac47cbef"></script>
   <script src="ui.js?v=c2dec6fe"></script>
-  <script src="ota-files.js?v=24773d1e"></script>
+  <script src="ota-files.js?v=f9ae48cc"></script>
   <script>
     const WORKER_API_URL = 'https://huahin-api.huahin.workers.dev';
     let sessionToken = '';
@@ -473,6 +473,7 @@
           const r = await api('reconcileImportOtaPayout', [sessionToken, platform, b.payoutRef, b.payoutDate, b.items]);
           if (r.ok) show(`${platform} ${b.payoutRef} (${b.payoutDate}): ${r.itemsImported} bookings, ฿${Number(r.netTotal).toLocaleString()}. ${r.bankMatchFound ? 'Bank deposit matched.' : 'No matching SCB deposit yet.'}`, 'go');
           else show(r.error || 'Import failed.', 'err');
+          if (b.refused?.length) show(`Expedia ไม่จ่าย: ${b.refused.join(' · ')}`, 'err');
         }
       } catch (e) { show(e.message, 'err'); }
       loadOtaBatches();

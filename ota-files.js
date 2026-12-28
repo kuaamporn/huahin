@@ -9,7 +9,7 @@ function otaBatches(platform, texts) {
     const head = rows.shift(); return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
   };
   const has = (rows, ...cols) => rows.length && cols.every((c) => c in rows[0]);
-  const money = (t) => { const v = /^(?:THB )?(-?[\d,]*\d\.\d\d)$/.exec(t); return v ? Number(v[1].replace(/,/g, '')) : bad('อ่านจำนวนเงินไม่ได้: ' + t); };
+  const money = (t) => { const v = /^(?:THB )?(-?[\d,]*\d(?:\.\d{1,2})?)$/.exec(t); return v ? Number(v[1].replace(/,/g, '')) : bad('อ่านจำนวนเงินไม่ได้: ' + t); };
   const iso = (y, mo, d) => (mo > 0 && mo < 13 ? `${y}-${String(mo).padStart(2, '0')}-${d.padStart(2, '0')}` : bad('อ่านวันที่ไม่ได้'));
 
   if (platform === 'Booking.com') {
@@ -39,7 +39,9 @@ function otaBatches(platform, texts) {
   for (const text of texts) {
     const r = table(text);
     if (has(r, TRANSFER, 'วันที่ชำระเงิน', 'หมายเลขติดตาม', PAID)) for (const x of r) { if (/^\d+$/.test(x[TRANSFER])) list.set(x['หมายเลขติดตาม'], { no: x['หมายเลขติดตาม'], transfer: x[TRANSFER], date: x['วันที่ชำระเงิน'], total: money(x[PAID]) }); }
-    else if (has(r, NO, 'ชื่อผู้เข้าพัก', 'วันเช็คอิน', 'วันเช็กเอาต์', PAID)) details.push(r.map((x) => ({ reservation_ref: x[NO], guest_name: x['ชื่อผู้เข้าพัก'], check_in_date: day(x['วันเช็คอิน']), check_out_date: day(x['วันเช็กเอาต์']), gross_amount: money(x[PAID]), commission_amount: 0, net_amount: money(x[PAID]) })));
+    else if (has(r, NO, 'ชื่อผู้เข้าพัก', 'วันเช็คอิน', 'วันเช็กเอาต์', PAID)) details.push(Object.assign(r.filter((x) => x[PAID] !== '-').map((x) => ({ reservation_ref: x[NO], guest_name: x['ชื่อผู้เข้าพัก'], check_in_date: day(x['วันเช็คอิน']), check_out_date: day(x['วันเช็กเอาต์']), gross_amount: money(x[PAID]), commission_amount: 0, net_amount: money(x[PAID]) })),
+      // '-' = Expedia refused to pay this booking; the reason is in the next columns.
+      { refused: r.filter((x) => x[PAID] === '-').map((x) => `${x[NO]} (${x['ยอดใบแจ้งหนี้']}, ${x['ข้อยกเว้น']})`) }));
     else bad('ไม่ใช่ไฟล์ของ Expedia ที่ระบบรู้จัก — ตั้งภาษาเว็บเป็นไทย แล้วโหลดจาก การชำระเงิน → ค้นหารายงานการโอนเงินที่ผ่านมา');
   }
   if (!list.size) bad('ขาดไฟล์รายการชำระเงินของ Expedia (ไฟล์ที่มีวันที่ชำระเงิน) — เลือกพร้อมกันกับไฟล์รายการจอง');
@@ -54,6 +56,6 @@ function otaBatches(platform, texts) {
   return Object.entries(out).filter(([, l]) => l.some((s) => s.items)).map(([transfer, l]) => {
     const miss = l.filter((s) => !s.items);
     if (miss.length) bad(`เงินโอน ${transfer} วันที่ ${l[0].date} ยังขาดไฟล์รายการจองของใบแจ้งยอด: ${miss.map((s) => s.no).join(', ')}`);
-    return { payoutRef: transfer, payoutDate: day(l[0].date), items: l.flatMap((s) => s.items) };
+    return { payoutRef: transfer, payoutDate: day(l[0].date), items: l.flatMap((s) => s.items), refused: l.flatMap((s) => s.items.refused) };
   });
 }
